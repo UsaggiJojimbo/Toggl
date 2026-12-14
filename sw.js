@@ -1,40 +1,121 @@
-// Service worker TOGGL — fonctionnement hors connexion.
-// Changer le numéro de CACHE à chaque nouvelle version pour forcer la mise à jour.
-const CACHE = 'toggl-v8';
+
+// Service Worker TOGGL
+// Cache hors connexion avec vérification de l'authentification Cloudflare.
+
+// IMPORTANT : incrémenter cette version à chaque mise à jour.
+const CACHE = "toggl-v9-auth";
+
 const FICHIERS = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
-  './icons/apple-touch-icon.png'
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-512.png",
+  "./icons/apple-touch-icon.png"
 ];
 
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE).then(cache => cache.addAll(FICHIERS)).then(() => self.skipWaiting())
-  );
+// Vérifie que le Worker Cloudflare a autorisé la réponse.
+function estAuthentifie(response) {
+  return response &&
+    response.ok &&
+    response.headers.get("X-TOGGL-Authenticated") === "yes";
+}
+
+// Installation : mise en cache uniquement après authentification.
+self.addEventListener("install", event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+
+    try {
+      for (const fichier of FICHIERS) {
+        const response = await fetch(fichier, {
+          credentials: "same-origin",
+          cache: "no-store"
+        });
+
+        if (!estAuthentifie(response)) {
+          throw new Error(
+            "Authentification nécessaire pour mettre en cache : " + fichier
+          );
+        }
+
+        await cache.put(fichier, response);
+      }
+
+      await self.skipWaiting();
+    } catch (error) {
+      await caches.delete(CACHE);
+      throw error;
+    }
+  })());
 });
 
-self.addEventListener('activate', event => {
+// Activation : nettoyage des anciennes versions de TOGGL.
+self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(
+        keys
+          .filter(key => key.startsWith("toggl-") && key !== CACHE)
+          .map(key => caches.delete(key))
+      ))
       .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request).then(cached => {
+// Réseau prioritaire :
+// - en ligne, Cloudflare vérifie la session ;
+// - hors ligne, les fichiers déjà autorisés sont utilisés.
+self.addEventListener("fetch", event => {
+  const request = event.request;
+
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+
+  // Ne jamais intercepter les opérations de connexion et déconnexion.
+  if (
+    url.pathname === "/__login" ||
+    url.pathname === "/__logout"
+  ) {
+    return;
+  }
+
+  event.respondWith((async () => {
+    try {
+      const response = await fetch(request);
+
+      // Ne conserver en cache que les réponses authentifiées.
+      if (estAuthentifie(response)) {
+        const cache = await caches.open(CACHE);
+        await cache.put(request, response.clone());
+      }
+
+      // Une page de connexion n'est jamais mise en cache.
+      return response;
+
+    } catch (error) {
+      // Pas de réseau : utiliser les fichiers précédemment autorisés.
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match(request);
+
       if (cached) return cached;
-      return fetch(event.request).then(response => {
-        const copie = response.clone();
-        caches.open(CACHE).then(cache => cache.put(event.request, copie));
-        return response;
-      }).catch(() => caches.match('./index.html'));
-    })
-  );
+
+      // Pour une navigation, tenter d'afficher l'application.
+      if (request.mode === "navigate") {
+        const page = await cache.match("./index.html");
+
+        if (page) return page;
+      }
+
+      return new Response(
+        "TOGGL est indisponible hors connexion. Connecte-toi une première fois avec Internet.",
+        {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=UTF-8" }
+        }
+      );
+    }
+  })());
 });
