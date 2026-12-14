@@ -3,7 +3,7 @@
 // Cache hors connexion avec vérification de l'authentification Cloudflare.
 
 // IMPORTANT : incrémenter cette version à chaque mise à jour.
-const CACHE = "toggl-v9-auth";
+const CACHE = "toggl-v10-auth";
 
 const FICHIERS = [
   "./",
@@ -40,7 +40,8 @@ self.addEventListener("install", event => {
           );
         }
 
-        await cache.put(fichier, response);
+        const url = new URL(fichier, self.registration.scope);
+        await cache.put(url.href, response);
       }
 
       await self.skipWaiting();
@@ -104,7 +105,9 @@ self.addEventListener("fetch", event => {
 
       // Pour une navigation, tenter d'afficher l'application.
       if (request.mode === "navigate") {
-        const page = await cache.match("./index.html");
+        const page = await cache.match(
+          new URL("./index.html", self.registration.scope).href
+        );
 
         if (page) return page;
       }
