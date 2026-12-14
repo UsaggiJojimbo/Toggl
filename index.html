@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TOGGL — where is going my time</title>
+<meta name="description" content="TOGGL — où passe ton temps ?">
+<meta name="theme-color" content="#0d0f13">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TOGGL">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{
+  --bg:#0d0f13; --panel:#161a21; --panel2:#1e232c; --line:#2b313c;
+  --text:#eceef3; --muted:#8e97aa; --ink:#0b0c10; --focus:#f5f7fa; --accent:#facc15;
+  --display:"Bahnschrift","DIN Alternate","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#ebe8e1; --panel:#f5f3ee; --panel2:#e6e2d9; --line:#d3cec3;
+  --text:#2a2823; --muted:#6e6a60; --ink:#1d1c19; --focus:#2a2823; --accent:#2f4a7a;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 var(--body);min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:1100px;margin:0 auto;padding:14px 16px}
+.brand{font:700 24px var(--display);letter-spacing:.02em}
+.brand small{color:var(--muted);font:400 13px var(--body);margin-left:10px}
+
+main{max-width:1100px;margin:0 auto;padding:0 14px 40px;display:grid;gap:14px}
+@media(min-width:900px){
+  main{grid-template-columns:1fr 1fr}
+  .chrono,.journal{grid-column:1/-1}
+}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{margin:0 0 12px;font:600 14px var(--body);color:var(--muted)}
+
+/* Chronomètre */
+.chrono{--cat:#3b82f6}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{--c:#888;border:2px solid var(--c);background:transparent;border-radius:999px;padding:6px 13px;cursor:pointer;display:flex;align-items:center;gap:7px;font-weight:600}
+.pill::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.pill[aria-pressed="true"]{background:var(--c);color:var(--ink)}
+.pill[aria-pressed="true"]::before{background:var(--ink)}
+.tache{margin-top:12px}
+.affichage{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 0 14px}
+#chrono{font:600 clamp(52px,15vw,104px)/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.running #chrono{color:var(--cat)}
+.chronoTitre{font:600 44px/1.1 var(--body);color:var(--text);text-align:center;min-height:48px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chronoCat{font:400 11px var(--body);color:var(--muted);margin-left:6px;vertical-align:middle}
+#chronoEtat{color:var(--muted);font-size:11px;min-height:14px}
+.gros{width:100%;padding:16px;border-radius:12px;border:0;background:var(--cat);color:var(--ink);font:700 18px var(--body);cursor:pointer}
+.gros.stop{background:var(--text);color:var(--bg)}
+.actionsChrono{display:grid;gap:8px}
+.running .actionsChrono{grid-template-columns:1fr 1fr}
+.gros2{width:100%;padding:14px;border-radius:12px;font-weight:700}
+
+/* Champs */
+label{display:grid;gap:5px;font-size:13px;color:var(--muted)}
+input[type=text],input[type=date],input[type=time],select{width:100%;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text)}
+form{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media(max-width:420px){.row3{grid-template-columns:1fr 1fr}}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-weight:600}
+.btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+.msg{min-height:22px;font-size:14px;color:#f87171}
+.msg.ok{color:#4ade80}
+
+/* Résumé */
+.barreOutils{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:10px}
+.barreOutils .seg button{height:34px}
+.seg.vues button{width:40px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.seg.vues svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:7px 11px;border-radius:8px;cursor:pointer;color:var(--muted);font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+.nav{display:flex;align-items:center;gap:8px;margin:6px 0 14px}
+.nav strong{flex:1;text-align:center;font-weight:600;text-transform:capitalize}
+.iconbtn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-size:18px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 6px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:13px}
+th:nth-child(2),td:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:700;border-bottom:0}
+.pastille{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.pcell{display:flex;align-items:center;gap:10px}
+.pbar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;flex:1;min-width:70px}
+.pbar i,.barre .bt i{display:block;height:100%;border-radius:99px}
+.graph{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+.pie{width:200px;height:200px}
+@media(max-width:560px){.graph{grid-template-columns:1fr;justify-items:center}}
+.legende{display:grid;gap:8px;width:100%}
+.legende div{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.barre{display:grid;grid-template-columns:110px 1fr 130px;gap:10px;align-items:center;margin:10px 0}
+.barre .bt{height:14px;background:var(--panel2);border-radius:99px;overflow:hidden}
+.bv{font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:520px){.barre{grid-template-columns:95px 1fr}.barre .bv{grid-column:1/-1;text-align:left}}
+.total{font-weight:700;margin:12px 0 0}
+.vide{color:var(--muted);padding:14px 0;margin:0}
+
+/* Journal */
+#liste{display:grid;gap:8px}
+.entree{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:var(--panel2);border-left:4px solid var(--cat);border-radius:10px;padding:10px 12px}
+.entree.live{box-shadow:0 0 0 1px var(--cat)}
+.periodeJ{color:var(--accent);font-weight:700;text-transform:capitalize;margin-left:6px}
+.entree.prevu{background:transparent;border:1px dashed var(--cat);border-left:4px solid var(--cat)}
+.entree.prevu .t{color:var(--muted)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin-left:8px;vertical-align:middle;border:1px solid var(--cat);color:var(--cat)}
+.tag.plein{background:var(--cat);color:var(--ink)}
+.entree .t{font-weight:600}
+.entree .h{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.droite{text-align:right}
+.entree .d{font-weight:700;font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:6px;margin-top:4px;justify-content:flex-end}
+.mini{padding:4px 9px;font-size:13px;border-radius:8px;border:1px solid var(--line);background:transparent;cursor:pointer;color:var(--muted)}
+.mini:hover{color:var(--text)}
+
+.donnees{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fichierBtn{display:inline-block;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-weight:600}
+#fichier{display:none}
+
+.bandeau{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.bandeauIn{max-width:1100px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px}
+.horloge{display:grid;gap:2px}
+.jourTxt{font-size:13px;color:var(--muted);text-transform:capitalize}
+.heure{font:600 22px/1 var(--display);font-variant-numeric:tabular-nums}
+.droiteBandeau{display:flex;align-items:center;gap:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+.pomoTop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.pomoTop h2{margin:0}
+.pomoPhase{color:var(--muted);font-size:14px;text-align:center;margin-top:4px}
+.pomoTemps{font:600 clamp(54px,14vw,88px)/1 var(--display);font-variant-numeric:tabular-nums;text-align:center;margin:10px 0}
+.pomo.pause .pomoTemps{color:#22c55e}
+.pomo.longue .pomoTemps{color:#3b82f6}
+.cycles{display:flex;justify-content:center;gap:8px;margin-bottom:12px}
+.cycles i{width:12px;height:12px;border-radius:50%;border:2px solid var(--muted)}
+.cycles i.fait{background:var(--text);border-color:var(--text)}
+.pomoBtns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.pomoBtns .btn{min-width:0;padding:10px 8px}
+.pomoNote{min-height:20px;text-align:center;color:var(--muted);font-size:14px;margin-top:10px}
+.pomo.alerte{animation:alerte .8s ease-in-out 0s 8}
+@keyframes alerte{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 6px #f59e0b}}
+
+.rapport{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--panel2);border-left:4px solid var(--muted);font-size:14px}
+.rapport.succes{border-left-color:#22c55e}
+.rapport.partiel{border-left-color:#f59e0b}
+.rapport.echec{border-left-color:#ef4444}
+.rapport ul{margin:8px 0 0;padding-left:18px}
+.rapport li{margin:3px 0}
+
+.bandeauIn{flex-wrap:wrap}
+.pomoMini{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.pomoInfo{display:grid}
+.pomoMini .pomoPhase{text-align:left;margin:0;font-size:12px}
+.pomoMini .pomoTemps{font:600 24px/1 var(--display);margin:0;min-width:64px;text-align:left}
+.pomoMini .cycles{margin:0;gap:5px}
+.pomoMini .cycles i{width:8px;height:8px;border-width:1.5px}
+.pomoMini .pomoBtns{display:flex;gap:6px}
+.pomoMini .pomoBtns .btn{padding:5px 9px;font-size:13px}
+.pomoMini .seg button{padding:4px 8px;font-size:12px}
+.pomoMini.alerte{animation:alerte .8s ease-in-out 0s 8;border-radius:12px}
+@media(max-width:720px){
+  .bandeauIn{justify-content:center}
+  .pomoMini{width:100%;justify-content:space-between}
+  .pomoMini .cycles{display:none}
+  .droiteBandeau{width:100%;justify-content:space-between}
+}
+
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:90vw;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+details.courts{margin-top:6px}
+details.courts summary{cursor:pointer;color:var(--muted);font-size:14px;padding:6px 2px}
+details.courts .entree{margin-top:6px;opacity:.85}
+
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<div class="bandeau">
+  <div class="bandeauIn">
+    <div class="horloge">
+      <div class="jourTxt" id="jourTxt"></div>
+      <div class="heure" id="heureTxt">00:00:00</div>
+    </div>
+    <div class="pomoMini pomo travail" id="pomoCard" aria-label="Pomodoro">
+      <div class="pomoInfo">
+        <div class="pomoPhase" id="pomoPhase">Travail · 25 min</div>
+        <div class="pomoTemps" id="pomoTemps">25:00</div>
+      </div>
+      <div class="cycles" id="cycles" aria-label="Sessions de travail terminées"></div>
+      <div class="pomoBtns">
+        <button class="btn primary" type="button" id="pomoStart">Démarrer</button>
+        <button class="btn" type="button" id="pomoStop" disabled>Stop</button>
+        <button class="btn" type="button" id="pomoReset">Reset</button>
+      </div>
+      <div class="seg" role="group" aria-label="Type d’alarme">
+        <button type="button" data-alarme="son" aria-pressed="true">Son</button>
+        <button type="button" data-alarme="visuel" aria-pressed="false">Visuelle</button>
+      </div>
+    </div>
+    <div class="droiteBandeau">
+      <div class="brand">TOGGL</div>
+      <button class="btn" id="btnTheme" type="button">Mode clair</button>
+    </div>
+  </div>
+</div>
+
+<main>
+
+  <!-- Chronomètre -->
+  <section class="card chrono" id="chronoCard" aria-labelledby="hChrono">
+    <h2 id="hChrono">Chronomètre</h2>
+    <div class="pills" id="pillsChrono" role="group" aria-label="Catégorie"></div>
+    <div class="tache">
+      <label>Tâche (facultatif)
+        <input type="text" id="tache" maxlength="80" placeholder="Ex. Rédiger le rapport">
+      </label>
+    </div>
+    <div class="affichage">
+      <div class="chronoTitre" id="chronoTitre"></div>
+      <div id="chronoEtat">Aucun chrono en cours</div>
+      <div id="chrono">00:00:00</div>
+    </div>
+    <div class="actionsChrono">
+      <button class="gros" id="btnTimer" type="button">Démarrer</button>
+      <button class="btn gros2" id="btnSuivante" type="button" hidden>Nouvelle tâche</button>
+    </div>
+  </section>
+
+  <!-- Saisie manuelle -->
+  <section class="card" aria-labelledby="hSaisie">
+    <h2 id="hSaisie" class="titreForm">Ajouter une entrée</h2>
+    <form id="form" novalidate>
+      <label>Tâche (facultatif)
+        <input type="text" id="fNom" maxlength="80" placeholder="Ex. Réunion équipe">
+      </label>
+      <label>Catégorie
+        <select id="fCat"></select>
+      </label>
+      <label>Date
+        <input type="date" id="fDate" required>
+      </label>
+      <div class="row">
+        <label>Début
+          <input type="time" id="fDebut" required>
+        </label>
+        <label>Fin
+          <input type="time" id="fFin" required>
+        </label>
+      </div>
+      <div class="actions">
+        <button class="btn primary" type="submit" id="fSubmit">Ajouter</button>
+        <button class="btn" type="button" id="fAnnuler" hidden>Annuler</button>
+      </div>
+      <div class="msg" id="msg" role="alert" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <!-- Résumé -->
+  <section class="card" aria-labelledby="hResume">
+    <h2 id="hResume">Résumé</h2>
+    <div class="barreOutils">
+      <div class="seg" role="group" aria-label="Période">
+        <button type="button" data-period="jour" aria-pressed="true">Jour</button>
+        <button type="button" data-period="semaine" aria-pressed="false">Semaine</button>
+        <button type="button" data-period="mois" aria-pressed="false">Mois</button>
+        <button type="button" data-period="annee" aria-pressed="false">Année</button>
+      </div>
+      <div class="seg vues" role="group" aria-label="Affichage">
+        <button type="button" data-view="pct" aria-pressed="true" aria-label="Tableau en pourcentages" title="Tableau en pourcentages"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></button>
+        <button type="button" data-view="pie" aria-pressed="false" aria-label="Camembert" title="Camembert"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12V3a9 9 0 0 1 9 9h-9z"/></svg></button>
+        <button type="button" data-view="bar" aria-pressed="false" aria-label="Barres" title="Barres"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="12" width="4" height="8"/><rect x="10" y="4" width="4" height="16"/><rect x="16" y="9" width="4" height="11"/></svg></button>
+      </div>
+    </div>
+    <div class="nav">
+      <button class="iconbtn" type="button" id="prev" aria-label="Précédent">‹</button>
+      <strong id="periodeLabel"></strong>
+      <button class="iconbtn" type="button" id="next" aria-label="Suivant">›</button>
+    </div>
+    <div id="resultats"></div>
+  </section>
+
+  <!-- Journal -->
+  <section class="card journal" aria-labelledby="hJournal">
+    <h2 id="hJournal">Journal de la période <span class="periodeJ" id="periodeJournal"></span></h2>
+    <div id="liste"></div>
+  </section>
+
+  <!-- Données -->
+  <section class="card" aria-labelledby="hDonnees">
+    <h2 id="hDonnees">Sauvegarde</h2>
+    <div class="donnees">
+      <button class="btn" type="button" id="btnJson">Exporter (JSON)</button>
+      <button class="btn" type="button" id="btnCsv">Exporter (CSV, Excel)</button>
+      <label class="fichierBtn" for="fichier">Importer (JSON)</label>
+      <input type="file" id="fichier" accept="application/json,.json">
+    </div>
+    <p class="vide" style="padding-top:10px">L’import fusionne les entrées : rien n’est effacé ni écrasé.</p>
+    <div class="rapport" id="rapport" role="status" hidden></div>
+  </section>
+
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+const CATS = [
+  {id:'obl',   nom:'Obligatoire', couleur:'#ef4444'},
+  {id:'soi',   nom:'Pour soi',    couleur:'#22c55e'},
+  {id:'pro',   nom:'Pro',         couleur:'#3b82f6'},
+  {id:'perdu', nom:'Perdu',       couleur:'#eab308'},
+  {id:'pers',  nom:'Personnel',   couleur:'#ec4899'}
+];
+const CAT = Object.fromEntries(CATS.map(c => [c.id, c]));
+const K = {entries:'toggle.entries.v1', running:'toggle.running.v1', theme:'toggle.theme.v1'};
+
+let entries = loadJSON(K.entries, []);
+let running = loadJSON(K.running, null);
+let selCat = 'pro';
+let editId = null;
+let period = 'jour';
+let view = 'pct';
+let anchor = startOfDay(new Date());
+
+/* ---------- Utilitaires ---------- */
+const $ = s => document.querySelector(s);
+function loadJSON(k, fallback){
+  try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fallback; }
+  catch(e){ return fallback; }
+}
+function saveAll(){ localStorage.setItem(K.entries, JSON.stringify(entries)); }
+function saveRunning(){
+  if(running) localStorage.setItem(K.running, JSON.stringify(running));
+  else localStorage.removeItem(K.running);
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function pad(n){ return String(n).padStart(2, '0'); }
+function startOfDay(d){ const x = new Date(d); x.setHours(0,0,0,0); return x; }
+function todayStr(d = new Date()){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function hms(ms){
+  const s = Math.max(0, Math.floor(ms/1000));
+  return `${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(s%60)}`;
+}
+function dur(ms){
+  if(ms < 60000) return `${Math.max(0, Math.round(ms/1000))} s`;
+  const min = Math.round(ms/60000);
+  const h = Math.floor(min/60), m = min%60;
+  return h > 0 ? `${h} h ${pad(m)} min` : `${m} min`;
+}
+function hm(ts){ const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function dShort(ts){ return new Date(ts).toLocaleDateString('fr-BE', {day:'numeric', month:'short'}); }
+function fmtPct(p){ return p.toFixed(1).replace('.', ',') + ' %'; }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function msg(t, ok = false){ const m = $('#msg'); m.textContent = t; m.className = 'msg' + (ok ? ' ok' : ''); }
+
+/* ---------- Périodes ---------- */
+function range(){
+  const a = anchor;
+  if(period === 'jour'){
+    const s = startOfDay(a); const e = new Date(s); e.setDate(e.getDate()+1); return [s, e];
+  }
+  if(period === 'semaine'){
+    const dow = (a.getDay()+6)%7; // semaine du lundi
+    const s = startOfDay(a); s.setDate(s.getDate()-dow);
+    const e = new Date(s); e.setDate(e.getDate()+7); return [s, e];
+  }
+  if(period === 'mois') return [new Date(a.getFullYear(), a.getMonth(), 1), new Date(a.getFullYear(), a.getMonth()+1, 1)];
+  return [new Date(a.getFullYear(), 0, 1), new Date(a.getFullYear()+1, 0, 1)];
+}
+function shift(n){
+  if(period === 'jour') anchor = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate()+n);
+  else if(period === 'semaine') anchor = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate()+7*n);
+  else if(period === 'mois') anchor = new Date(anchor.getFullYear(), anchor.getMonth()+n, 1);
+  else anchor = new Date(anchor.getFullYear()+n, 0, 1);
+  render();
+}
+function label(){
+  const [s, e] = range();
+  if(period === 'jour') return s.toLocaleDateString('fr-BE', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  if(period === 'semaine'){
+    const f = new Date(e); f.setDate(f.getDate()-1);
+    return `Du ${s.toLocaleDateString('fr-BE', {day:'numeric', month:'short'})} au ${f.toLocaleDateString('fr-BE', {day:'numeric', month:'short', year:'numeric'})}`;
+  }
+  if(period === 'mois') return s.toLocaleDateString('fr-BE', {month:'long', year:'numeric'});
+  return String(s.getFullYear());
+}
+function inRange(e, [s, t]){ return e.start < t && e.end > s; }
+function clip(e, [s, t]){ return Math.max(0, Math.min(e.end, t, Date.now()) - Math.max(e.start, s)); }
+function totals(){
+  const r = range(); const tot = {}; let sum = 0;
+  const all = running ? [...entries, {start:running.start, end:Date.now(), cat:running.cat}] : entries;
+  all.forEach(e => {
+    const v = clip(e, r);
+    if(v > 0){ tot[e.cat] = (tot[e.cat] || 0) + v; sum += v; }
+  });
+  return {tot, sum};
+}
+
+function trouverChevauchement(start, end, ignoreId){
+  const found = entries.find(e => e.id !== ignoreId && e.start < end && e.end > start);
+  if(found) return found;
+  if(running && running.start < end && Date.now() > start){
+    return {nom:running.nom, cat:running.cat, start:running.start, end:Date.now()};
+  }
+  return null;
+}
+
+/* ---------- Chronomètre ---------- */
+function renderPills(){
+  const active = running ? running.cat : selCat;
+  $('#pillsChrono').innerHTML = CATS.map(c =>
+    `<button type="button" class="pill" style="--c:${c.couleur}" data-cat="${c.id}" aria-pressed="${active === c.id}">${c.nom}</button>`
+  ).join('');
+}
+function renderTimer(){
+  const active = CAT[running ? running.cat : selCat];
+  $('#chronoCard').style.setProperty('--cat', active.couleur);
+  $('#chronoCard').classList.toggle('running', !!running);
+  renderPills();
+  const btn = $('#btnTimer');
+  btn.textContent = running ? 'Arrêter' : 'Démarrer';
+  btn.classList.toggle('stop', !!running);
+  $('#btnSuivante').hidden = !running;
+  $('#chrono').textContent = running ? hms(Date.now() - running.start) : '00:00:00';
+  $('#chronoTitre').innerHTML = running
+    ? `${esc(running.nom || CAT[running.cat].nom)}<span class="chronoCat">(${CAT[running.cat].nom})</span>`
+    : '';
+  $('#chronoEtat').textContent = running
+    ? `depuis ${hm(running.start)}`
+    : 'Aucun chrono en cours';
+}
+function finishRunning(){
+  if(!running) return null;
+  const end = Date.now();
+  const duree = end - running.start;
+  let entree = null;
+  if(duree >= 1000){
+    const garder = duree >= 60000 || confirm(`La tâche « ${running.nom || CAT[running.cat].nom} » dure moins d’une minute. La garder dans le journal ?`);
+    if(garder){
+      entree = {id:uid(), start:running.start, end, cat:running.cat, nom:running.nom || ''};
+      entries.push(entree);
+      saveAll();
+    }
+  }
+  running = null;
+  saveRunning();
+  return entree;
+}
+function startTimer(){
+  const nom = $('#tache').value.trim();
+  let info = '';
+  if(running){   // un seul chrono à la fois : la tâche en cours est enregistrée d'abord
+    const ancienne = running;
+    const fini = finishRunning();
+    const titre = ancienne.nom || CAT[ancienne.cat].nom;
+    info = fini
+      ? `« ${titre} » enregistrée (${dur(fini.end - fini.start)}). `
+      : `« ${titre} » non enregistrée. `;
+  }
+  running = {start:Date.now(), cat:selCat, nom};
+  $('#tache').value = '';
+  saveRunning();
+  render();
+  if(info) toast(info + 'Nouvelle tâche démarrée.');
+}
+function stopTimer(){
+  finishRunning();
+  $('#tache').value = '';
+  render();
+}
+function pickCat(id){
+  selCat = id;
+  if(running){ running.cat = id; saveRunning(); }
+  render();
+}
+
+/* ---------- Résumé ---------- */
+function pie(rows, sum){
+  const c = 110, r = 105;
+  const act = rows.filter(x => x.v > 0);
+  if(act.length === 1) return `<svg class="pie" viewBox="0 0 220 220" role="img" aria-label="Camembert"><circle cx="${c}" cy="${c}" r="${r}" fill="${act[0].c.couleur}"/></svg>`;
+  let a = -Math.PI/2; let paths = '';
+  act.forEach(x => {
+    const da = x.v/sum * 2*Math.PI, a2 = a + da;
+    const x1 = c + r*Math.cos(a), y1 = c + r*Math.sin(a);
+    const x2 = c + r*Math.cos(a2), y2 = c + r*Math.sin(a2);
+    const large = da > Math.PI ? 1 : 0;
+    paths += `<path d="M${c},${c} L${x1.toFixed(2)},${y1.toFixed(2)} A${r},${r} 0 ${large} 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" fill="${x.c.couleur}"><title>${x.c.nom} : ${fmtPct(x.p)}</title></path>`;
+    a = a2;
+  });
+  return `<svg class="pie" viewBox="0 0 220 220" role="img" aria-label="Camembert">${paths}</svg>`;
+}
+function renderSummary(){
+  $('#periodeLabel').textContent = label();
+  document.querySelectorAll('[data-period]').forEach(b => b.setAttribute('aria-pressed', b.dataset.period === period));
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
+  const {tot, sum} = totals();
+  const out = $('#resultats');
+  if(sum === 0){
+    out.innerHTML = '<p class="vide">Aucune activité sur cette période. Démarre un chrono ou ajoute une entrée.</p>';
+    return;
+  }
+  const rows = CATS.map(c => ({c, v: tot[c.id] || 0, p: (tot[c.id] || 0) / sum * 100}));
+  if(view === 'pct'){
+    out.innerHTML = `
+      <table>
+        <thead><tr><th>Catégorie</th><th>Durée</th><th>Part</th></tr></thead>
+        <tbody>${rows.map(x => `
+          <tr>
+            <td><span class="pastille" style="background:${x.c.couleur}"></span>${x.c.nom}</td>
+            <td>${dur(x.v)}</td>
+            <td><div class="pcell"><div class="pbar"><i style="width:${x.p}%;background:${x.c.couleur}"></i></div><span>${fmtPct(x.p)}</span></div></td>
+          </tr>`).join('')}
+        </tbody>
+        <tfoot><tr><td>Total</td><td>${dur(sum)}</td><td>100 %</td></tr></tfoot>
+      </table>`;
+  } else if(view === 'pie'){
+    const legende = rows.filter(x => x.v > 0).map(x =>
+      `<div><span><span class="pastille" style="background:${x.c.couleur}"></span>${x.c.nom}</span><span>${dur(x.v)} · ${fmtPct(x.p)}</span></div>`
+    ).join('');
+    out.innerHTML = `<div class="graph">${pie(rows, sum)}<div class="legende">${legende}</div></div><p class="total">Total : ${dur(sum)}</p>`;
+  } else {
+    out.innerHTML = rows.map(x => `
+      <div class="barre">
+        <span><span class="pastille" style="background:${x.c.couleur}"></span>${x.c.nom}</span>
+        <div class="bt"><i style="width:${x.p}%;background:${x.c.couleur}"></i></div>
+        <span class="bv">${dur(x.v)} · ${fmtPct(x.p)}</span>
+      </div>`).join('') + `<p class="total">Total : ${dur(sum)}</p>`;
+  }
+}
+
+/* ---------- Journal ---------- */
+function itemHtml(e, live){
+  const c = CAT[e.cat];
+  const multi = new Date(e.start).toDateString() !== new Date(e.end).toDateString();
+  const horaire = live ? `depuis ${hm(e.start)}` : `${hm(e.start)} – ${hm(e.end)}${multi ? ` (${dShort(e.start)})` : ''}`;
+  const duree = live ? hms(Date.now() - e.start) : dur(e.end - e.start);
+  const prevu = !live && e.start > Date.now();
+  const acts = live ? '' : `<div class="acts">
+      <button class="mini" type="button" data-act="edit" data-id="${e.id}">Modifier</button>
+      <button class="mini" type="button" data-act="del" data-id="${e.id}">Supprimer</button>
+    </div>`;
+  return `<div class="entree${live ? ' live' : ''}${prevu ? ' prevu' : ''}" style="--cat:${c.couleur}">
+    <div>
+      <div class="t">${esc(e.nom || c.nom)}${live ? '<span class="tag plein">En cours</span>' : prevu ? '<span class="tag">Prévu</span>' : ''}</div>
+      <div class="h">${c.nom} · ${horaire}</div>
+    </div>
+    <div class="droite"><div class="d">${duree}</div>${acts}</div>
+  </div>`;
+}
+let courtsOuvert = true;
+function isCourt(e){ return e.end - e.start < 60000 && e.start <= Date.now(); }
+function renderJournal(){
+  const r = range();
+  $('#periodeJournal').textContent = label();
+  const items = entries.filter(e => inRange(e, r)).sort((a, b) => b.start - a.start);
+  const courts = items.filter(isCourt);
+  const normaux = items.filter(e => !isCourt(e));
+  let html = '';
+  if(running && inRange({start:running.start, end:Date.now()}, r)){
+    html += itemHtml({id:'live', start:running.start, end:Date.now(), cat:running.cat, nom:running.nom}, true);
+  }
+  html += normaux.map(e => itemHtml(e, false)).join('');
+  if(courts.length){
+    const total = courts.reduce((t, e) => t + (e.end - e.start), 0);
+    html += `<details class="courts"${courtsOuvert ? ' open' : ''}><summary>${courts.length} tâche(s) de moins d’une minute · total ${dur(total)}</summary>${courts.map(e => itemHtml(e, false)).join('')}</details>`;
+  }
+  $('#liste').innerHTML = html || '<p class="vide">Rien à afficher pour cette période.</p>';
+}
+
+/* ---------- Saisie manuelle ---------- */
+function resetForm(){
+  editId = null;
+  $('#form').reset();
+  $('#fDate').value = todayStr();
+  $('#fCat').value = selCat;
+  $('#fSubmit').textContent = 'Ajouter';
+  $('#fAnnuler').hidden = true;
+  $('#hSaisie').textContent = 'Ajouter une entrée';
+  msg('');
+}
+function editEntry(id){
+  const e = entries.find(x => x.id === id);
+  if(!e) return;
+  editId = id;
+  $('#fNom').value = e.nom || '';
+  $('#fCat').value = e.cat;
+  $('#fDate').value = todayStr(new Date(e.start));
+  $('#fDebut').value = hm(e.start);
+  $('#fFin').value = hm(e.end);
+  $('#fSubmit').textContent = 'Enregistrer';
+  $('#fAnnuler').hidden = false;
+  $('#hSaisie').textContent = 'Modifier une entrée';
+  msg('');
+  $('#form').scrollIntoView({behavior:'smooth', block:'center'});
+}
+function deleteEntry(id){
+  if(!confirm('Supprimer cette entrée ?')) return;
+  entries = entries.filter(x => x.id !== id);
+  saveAll();
+  if(editId === id) resetForm();
+  render();
+}
+
+/* ---------- Export / Import ---------- */
+function download(blob, name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function exportJSON(){
+  const data = {app:'Toggle', version:1, exporte:new Date().toISOString(), entries};
+  download(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}), `toggle-${todayStr()}.json`);
+}
+function exportCSV(){
+  const lignes = ['date;debut;fin;duree_min;categorie;tache'];
+  [...entries].sort((a, b) => a.start - b.start).forEach(e => {
+    const nom = (e.nom || '').replace(/"/g, '""');
+    lignes.push([
+      todayStr(new Date(e.start)), hm(e.start), hm(e.end),
+      Math.round((e.end - e.start)/60000), CAT[e.cat].nom, `"${nom}"`
+    ].join(';'));
+  });
+  // BOM pour que Excel lise correctement les accents
+  download(new Blob(['\uFEFF' + lignes.join('\n')], {type:'text/csv;charset=utf-8'}), `toggle-${todayStr()}.csv`);
+}
+function afficherRapport(statut, titre, lignes){
+  const r = $('#rapport');
+  r.hidden = false;
+  r.className = 'rapport ' + statut;
+  r.innerHTML = `<strong>${esc(titre)}</strong>` +
+    (lignes.length ? `<ul>${lignes.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '');
+}
+function importFile(file){
+  const rd = new FileReader();
+  rd.onload = () => {
+    let data;
+    try { data = JSON.parse(rd.result); }
+    catch(err){
+      return afficherRapport('echec', 'Import échoué', ['Le fichier n’est pas un JSON valide. Utilise le fichier produit par « Exporter (JSON) ».']);
+    }
+    const liste = Array.isArray(data) ? data : (data && data.entries);
+    if(!Array.isArray(liste)) return afficherRapport('echec', 'Import échoué', ['Le fichier ne contient pas de liste d’entrées. Utilise le fichier produit par « Exporter (JSON) ».']);
+    if(liste.length === 0) return afficherRapport('echec', 'Import échoué', ['Le fichier ne contient aucune entrée.']);
+
+    const ids = new Set(entries.map(x => x.id));
+    const motifs = {};
+    const ignorer = (motif, n, detail) => {
+      motifs[motif] = motifs[motif] || {n:0, details:[]};
+      motifs[motif].n++;
+      if(detail && motifs[motif].details.length < 3) motifs[motif].details.push(`Entrée ${n} : ${detail}`);
+    };
+    let ajoutees = 0;
+    liste.forEach((x, i) => {
+      const n = i + 1;
+      if(!x || !Number.isFinite(x.start) || !Number.isFinite(x.end)) return ignorer('dates ou heures illisibles', n);
+      if(x.end <= x.start) return ignorer('fin avant ou égale au début', n);
+      if(!CAT[x.cat]) return ignorer('catégorie inconnue', n);
+      if(x.id && ids.has(x.id)) return ignorer('déjà présente dans le journal', n);
+      const chev = trouverChevauchement(x.start, x.end, null);
+      if(chev) return ignorer('chevauchement avec une autre entrée', n,
+        `chevauche « ${chev.nom || CAT[chev.cat].nom} » (${hm(chev.start)} – ${hm(chev.end)})`);
+      const id = x.id || uid();
+      ids.add(id);
+      entries.push({id, start:x.start, end:x.end, cat:x.cat, nom:String(x.nom || '')});
+      ajoutees++;
+    });
+    entries.sort((a, b) => a.start - b.start);
+    saveAll();
+    render();
+
+    const ignorees = liste.length - ajoutees;
+    const lignes = [`${ajoutees} entrée(s) importée(s) sur ${liste.length}.`];
+    Object.entries(motifs).forEach(([motif, v]) => {
+      lignes.push(`${v.n} non importée(s) : ${motif}.`);
+      v.details.forEach(d => lignes.push(d));
+    });
+    let statut, titre;
+    if(ajoutees === 0){ statut = 'echec'; titre = 'Import échoué'; }
+    else if(ignorees === 0){ statut = 'succes'; titre = 'Import réussi'; }
+    else { statut = 'partiel'; titre = 'Import partiel'; }
+    afficherRapport(statut, titre, lignes);
+  };
+  rd.readAsText(file);
+}
+
+/* ---------- Thème ---------- */
+function setTheme(t){
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem(K.theme, t);
+  $('#btnTheme').textContent = t === 'dark' ? 'Mode clair' : 'Mode sombre';
+}
+
+/* ---------- Rendu global ---------- */
+function render(){ renderTimer(); renderSummary(); renderJournal(); }
+
+/* ---------- Bandeau : horloge ---------- */
+function majHorloge(){
+  const d = new Date();
+  $('#jourTxt').textContent = d.toLocaleDateString('fr-BE', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  $('#heureTxt').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+/* ---------- Pomodoro ---------- */
+const POMO = {
+  travail: {nom:'Travail', min:25},
+  pause:   {nom:'Pause courte', min:5},
+  longue:  {nom:'Pause longue', min:15}
+};
+let pomo = {phase:'travail', restant:POMO.travail.min*60000, endAt:null, session:0};
+let alarme = localStorage.getItem('toggle.alarme.v1') || 'son';
+let audioCtx = null;
+
+function pomoRestant(){ return pomo.endAt ? Math.max(0, pomo.endAt - Date.now()) : pomo.restant; }
+function mmss(ms){ const s = Math.ceil(ms/1000); return `${pad(Math.floor(s/60))}:${pad(s%60)}`; }
+function audio(){
+  if(!audioCtx){
+    try{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch(e){ audioCtx = null; }
+  }
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function bip(){
+  const ctx = audio(); if(!ctx) return;
+  [0, 0.5, 1.0].forEach(delai => {
+    const t0 = ctx.currentTime + delai;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = 880;
+    o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+    o.start(t0); o.stop(t0 + 0.4);
+  });
+}
+function pomoStart(){
+  if(pomo.endAt) return;
+  audio();   // débloque le son pendant le clic
+  pomo.endAt = Date.now() + pomo.restant;
+  renderPomo();
+}
+function pomoStop(){
+  if(!pomo.endAt) return;
+  pomo.restant = pomoRestant();
+  pomo.endAt = null;
+  renderPomo();
+}
+function pomoReset(){
+  pomo.endAt = null;
+  pomo.restant = POMO[pomo.phase].min * 60000;
+  $('#pomoCard').classList.remove('alerte');
+  renderPomo();
+}
+function pomoFinish(){
+  pomo.endAt = null;
+  const termine = pomo.phase;
+  let suivante;
+  if(termine === 'travail'){
+    pomo.session++;
+    suivante = pomo.session >= 4 ? 'longue' : 'pause';
+  } else {
+    if(termine === 'longue') pomo.session = 0;
+    suivante = 'travail';
+  }
+  pomo.phase = suivante;
+  pomo.restant = POMO[suivante].min * 60000;
+  toast(termine === 'travail'
+    ? `Session terminée. Place à la ${POMO[suivante].nom.toLowerCase()} (${POMO[suivante].min} min). Appuie sur Démarrer.`
+    : 'Pause terminée. Retour au travail : appuie sur Démarrer.');
+  if(alarme === 'son') bip();
+  else {
+    const card = $('#pomoCard');
+    card.classList.add('alerte');
+    setTimeout(() => card.classList.remove('alerte'), 7000);
+  }
+}
+function pomoTick(){
+  if(pomo.endAt && pomoRestant() === 0) pomoFinish();
+  renderPomo();
+}
+function renderPomo(){
+  const card = $('#pomoCard');
+  ['travail','pause','longue'].forEach(p => card.classList.remove(p));
+  card.classList.add(pomo.phase);
+  const enCours = !!pomo.endAt;
+  $('#pomoPhase').textContent = `${POMO[pomo.phase].nom} · ${POMO[pomo.phase].min} min`;
+  $('#pomoTemps').textContent = mmss(pomoRestant());
+  $('#cycles').innerHTML = [0,1,2,3].map(i => `<i class="${i < pomo.session ? 'fait' : ''}"></i>`).join('');
+  $('#pomoStart').disabled = enCours;
+  $('#pomoStop').disabled = !enCours;
+  document.querySelectorAll('[data-alarme]').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.alarme === alarme)));
+}
+
+function toast(texte){
+  const t = $('#toast');
+  t.textContent = texte;
+  t.classList.add('on');
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => t.classList.remove('on'), 4500);
+}
+
+/* ---------- Initialisation ---------- */
+$('#fCat').innerHTML = CATS.map(c => `<option value="${c.id}">${c.nom}</option>`).join('');
+resetForm();
+
+$('#pillsChrono').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]');
+  if(b) pickCat(b.dataset.cat);
+});
+$('#btnTimer').addEventListener('click', () => running ? stopTimer() : startTimer());
+$('#btnSuivante').addEventListener('click', () => startTimer());
+
+$('#form').addEventListener('submit', e => {
+  e.preventDefault();
+  const nom = $('#fNom').value.trim();
+  const cat = $('#fCat').value;
+  const date = $('#fDate').value, d1 = $('#fDebut').value, f1 = $('#fFin').value;
+  if(!date || !d1 || !f1){ msg('Renseigne la date, l’heure de début et l’heure de fin.'); return; }
+  const orig = editId ? entries.find(x => x.id === editId) : null;
+  const debutInchange = orig && date === todayStr(new Date(orig.start)) && d1 === hm(orig.start);
+  const finInchange = orig && date === todayStr(new Date(orig.end)) && f1 === hm(orig.end);
+  const start = debutInchange ? orig.start : new Date(`${date}T${d1}`).getTime();
+  const end = finInchange ? orig.end : new Date(`${date}T${f1}`).getTime();
+  if(end <= start){ msg('L’heure de fin doit être après l’heure de début. Pour une activité qui passe minuit, crée deux entrées.'); return; }
+  const conflit = trouverChevauchement(start, end, editId);
+  if(conflit){
+    msg(`Ce créneau chevauche « ${conflit.nom || CAT[conflit.cat].nom} » (${hm(conflit.start)} – ${hm(conflit.end)}). Change les heures.`);
+    return;
+  }
+  let confirmation;
+  if(editId){
+    entries = entries.map(x => x.id === editId ? {id:editId, start, end, cat, nom} : x);
+    confirmation = 'Entrée modifiée.';
+  } else {
+    entries.push({id:uid(), start, end, cat, nom});
+    confirmation = 'Entrée ajoutée.';
+  }
+  saveAll();
+  resetForm();
+  render();
+  msg(confirmation, true);
+});
+$('#fAnnuler').addEventListener('click', resetForm);
+
+$('#pomoStart').addEventListener('click', pomoStart);
+$('#pomoStop').addEventListener('click', pomoStop);
+$('#pomoReset').addEventListener('click', pomoReset);
+document.querySelectorAll('[data-alarme]').forEach(b => b.addEventListener('click', () => {
+  alarme = b.dataset.alarme;
+  localStorage.setItem('toggle.alarme.v1', alarme);
+  renderPomo();
+}));
+$('#liste').addEventListener('toggle', e => {
+  if(e.target.classList && e.target.classList.contains('courts')) courtsOuvert = e.target.open;
+}, true);
+majHorloge();
+setInterval(majHorloge, 1000);
+setInterval(pomoTick, 250);
+renderPomo();
+
+$('#liste').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if(!b) return;
+  if(b.dataset.act === 'edit') editEntry(b.dataset.id);
+  if(b.dataset.act === 'del') deleteEntry(b.dataset.id);
+});
+
+document.querySelectorAll('[data-period]').forEach(b => b.addEventListener('click', () => {
+  period = b.dataset.period; render();
+}));
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  view = b.dataset.view; render();
+}));
+$('#prev').addEventListener('click', () => shift(-1));
+$('#next').addEventListener('click', () => shift(1));
+$('#periodeLabel').addEventListener('click', () => { anchor = startOfDay(new Date()); render(); });
+$('#periodeLabel').title = 'Cliquer pour revenir à aujourd’hui';
+$('#periodeLabel').style.cursor = 'pointer';
+
+$('#btnJson').addEventListener('click', exportJSON);
+$('#btnCsv').addEventListener('click', exportCSV);
+$('#fichier').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if(f) importFile(f);
+  e.target.value = '';
+});
+
+$('#btnTheme').addEventListener('click', () => {
+  setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+setTheme(localStorage.getItem(K.theme) || 'dark');
+
+// Chrono en direct
+setInterval(() => {
+  if(!running) return;
+  $('#chrono').textContent = hms(Date.now() - running.start);
+  const d = document.querySelector('.entree.live .d');
+  if(d) d.textContent = hms(Date.now() - running.start);
+}, 1000);
+// Résumé en direct pendant un chrono
+setInterval(() => { if(running){ renderSummary(); } }, 15000);
+
+render();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
